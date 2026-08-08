@@ -22,7 +22,7 @@ export default function Navbar({ setPage }) {
             <button onClick={() => setPage('signup')} className="text-sm bg-indigo-600 hover:bg-indigo-500 px-3 py-1.5 rounded-md transition-colors">Get Started</button>
           </>
         )
-      }
+        }
       </div>
     </nav>
   );
