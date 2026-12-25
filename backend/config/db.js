@@ -1,11 +1,7 @@
-import mongoose from 'mongoose';
+import mongoose from "mongoose";
 
-export const connectDB = async () => {
-  try {
-    const conn = await mongoose.connect(process.env.MONGODB_URI);
-    console.log(`MongoDB Connected: ${conn.connection.host}`);
-  } catch (error) {
-    console.error(`Database Connection Error: ${error.message}`);
-    process.exit(1);
-  }
-};
+export default async function connectDB() {
+  if (!process.env.MONGO_URI) throw new Error("MONGO_URI is missing");
+  await mongoose.connect(process.env.MONGO_URI);
+  console.log("MongoDB connected");
+}

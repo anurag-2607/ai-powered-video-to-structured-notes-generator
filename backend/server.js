@@ -1,27 +1,39 @@
-import express from 'express';
-import cors from 'cors';
-import dotenv from 'dotenv';
-import { connectDB } from './config/db.js';
-import authRoutes from './routes/authRoutes.js';
-import videoRoutes from './routes/videoRoutes.js'; // 1. Import video routes
+import "dotenv/config";
 
-dotenv.config();
-connectDB();
+import express from "express";
+import cors from "cors";
+import rateLimit from "express-rate-limit";
+import connectDB from "./config/db.js";
+import authRoutes from "./routes/authRoutes.js";
+import noteRoutes from "./routes/noteRoutes.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-app.use(cors());
-app.use(express.json());
+app.use(cors({
+  origin: process.env.CLIENT_ORIGIN || "http://localhost:5173",
+  methods: ["GET", "POST", "DELETE"],
+  allowedHeaders: ["Content-Type", "Authorization"]
+}));
+app.use(express.json({ limit: "1mb" }));
+app.use("/api", rateLimit({ windowMs: 15 * 60 * 1000, limit: 100 }));
 
-// API Routes
-app.use('/api/auth', authRoutes);
-app.use('/api/videos', videoRoutes); // 2. Mount video endpoints
+app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+app.use("/api/auth", authRoutes);
+app.use("/api/notes", noteRoutes);
 
-app.get('/api/health', (req, res) => {
-  res.status(200).json({ status: 'active', message: 'AI Video-to-Notes API Engine active.' });
+app.use((err, _req, res, _next) => {
+  console.error(err);
+  if (err.name === "MulterError") {
+    return res.status(400).json({ message: err.message });
+  }
+  res.status(err.status || 500).json({
+    message: err.status && err.status < 500 ? err.message : "Internal server error"
+  });
 });
 
+await connectDB();
+
 app.listen(PORT, () => {
-  console.log(`Backend server active on http://localhost:${PORT}`);
+  console.log(`API listening on http://localhost:${PORT}`);
 });
