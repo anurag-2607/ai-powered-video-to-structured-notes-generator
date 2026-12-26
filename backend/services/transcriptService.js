@@ -1,6 +1,13 @@
+function createHttpError(status, message) {
+  const err = new Error(message);
+  err.status = status;
+  err.expose = true;
+  return err;
+}
+
 function getYouTubeVideoId(rawUrl) {
   let url;
-  try { url = new URL(rawUrl); } catch { throw new Error("Please provide a valid video URL"); }
+  try { url = new URL(rawUrl); } catch { throw createHttpError(400, "Please provide a valid video URL"); }
 
   const host = url.hostname.replace(/^www\./, "").toLowerCase();
   if (host === "youtu.be") return url.pathname.split("/").filter(Boolean)[0] || null;
@@ -9,12 +16,12 @@ function getYouTubeVideoId(rawUrl) {
     const parts = url.pathname.split("/").filter(Boolean);
     if (["embed", "shorts", "live"].includes(parts[0])) return parts[1] || null;
   }
-  throw new Error("This starter currently supports YouTube URLs only");
+  throw createHttpError(400, "This starter currently supports YouTube URLs only");
 }
 
 export async function getTranscriptFromVideoUrl(rawUrl) {
   const videoId = getYouTubeVideoId(rawUrl);
-  if (!videoId) throw new Error("Could not identify a YouTube video ID");
+  if (!videoId) throw createHttpError(400, "Could not identify a YouTube video ID");
 
   try {
     const { YoutubeTranscript } = await import("youtube-transcript");
@@ -23,8 +30,9 @@ export async function getTranscriptFromVideoUrl(rawUrl) {
     if (!transcript) throw new Error("No transcript text returned");
     return { videoTitle: `YouTube video ${videoId}`, transcript };
   } catch (error) {
-    throw new Error(
-      `Could not retrieve captions for this video. Captions may be disabled or unavailable. ` +
+    throw createHttpError(
+      422,
+      `Could not retrieve captions for this video. Captions may be disabled, unavailable, or blocked on the server. ` +
       `Paste the transcript or upload an audio file instead. Details: ${error.message}`
     );
   }

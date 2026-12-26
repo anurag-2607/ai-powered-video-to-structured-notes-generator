@@ -51,7 +51,7 @@ app.use((err, _req, res, _next) => {
     return res.status(400).json({ message: err.message });
   }
   res.status(err.status || 500).json({
-    message: err.status && err.status < 500 ? err.message : "Internal server error"
+    message: err.expose || (err.status && err.status < 500) ? err.message : "Internal server error"
   });
 });
 

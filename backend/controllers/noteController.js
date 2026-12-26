@@ -9,7 +9,12 @@ export const audioUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 24 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    if (!file.mimetype.startsWith("audio/")) return cb(new Error("Please upload an audio file"));
+    if (!file.mimetype.startsWith("audio/")) {
+      const err = new Error("Please upload an audio file");
+      err.status = 400;
+      err.expose = true;
+      return cb(err);
+    }
     cb(null, true);
   }
 });
