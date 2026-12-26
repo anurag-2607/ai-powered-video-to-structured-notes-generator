@@ -9,15 +9,27 @@ import noteRoutes from "./routes/noteRoutes.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const allowedOrigins = (process.env.CLIENT_ORIGIN || "https://ai-powered-video-to-structured-note.vercel.app")
+  .split(",")
+  .map(origin => origin.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+
+app.set("trust proxy", 1);
 
 app.use(cors({
-  origin: process.env.CLIENT_ORIGIN || "https://ai-powered-video-to-structured-note.vercel.app",
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin.replace(/\/+$/, ""))) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
   methods: ["GET", "POST", "DELETE"],
   allowedHeaders: ["Content-Type", "Authorization"]
 }));
 app.use(express.json({ limit: "1mb" }));
 app.use("/api", rateLimit({ windowMs: 15 * 60 * 1000, limit: 100 }));
 
+app.get("/", (_req, res) => res.json({ status: "ok", service: "ai-notes-api" }));
 app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
 app.use("/api/auth", authRoutes);
 app.use("/api/notes", noteRoutes);
