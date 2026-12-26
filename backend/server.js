@@ -9,23 +9,34 @@ import noteRoutes from "./routes/noteRoutes.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-const allowedOrigins = (process.env.CLIENT_ORIGIN || "https://ai-powered-video-to-structured-note.vercel.app")
+const defaultOrigins = [
+  "https://ai-powered-video-to-structured-note.vercel.app",
+  "http://localhost:5173"
+];
+const envOrigins = (process.env.CLIENT_ORIGIN || "")
   .split(",")
-  .map(origin => origin.trim().replace(/\/+$/, ""))
+  .map(origin => origin.trim().replace(/^["']|["']$/g, "").replace(/\/+$/, ""))
   .filter(Boolean);
+const allowedOrigins = [...new Set([...defaultOrigins, ...envOrigins])];
+
+const corsOptions = {
+  origin(origin, callback) {
+    const normalized = origin ? origin.replace(/\/+$/, "") : "";
+    if (!origin || allowedOrigins.includes(normalized)) {
+      return callback(null, true);
+    }
+    console.warn(`CORS blocked origin: ${origin} (allowed: ${allowedOrigins.join(", ")})`);
+    return callback(null, false);
+  },
+  methods: ["GET", "POST", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  optionsSuccessStatus: 204
+};
 
 app.set("trust proxy", 1);
 
-app.use(cors({
-  origin(origin, callback) {
-    if (!origin || allowedOrigins.includes(origin.replace(/\/+$/, ""))) {
-      return callback(null, true);
-    }
-    return callback(null, false);
-  },
-  methods: ["GET", "POST", "DELETE"],
-  allowedHeaders: ["Content-Type", "Authorization"]
-}));
+app.use(cors(corsOptions));
+app.options("*", cors(corsOptions));
 app.use(express.json({ limit: "1mb" }));
 app.use("/api", rateLimit({ windowMs: 15 * 60 * 1000, limit: 100 }));
 
