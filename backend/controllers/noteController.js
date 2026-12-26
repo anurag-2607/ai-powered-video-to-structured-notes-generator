@@ -1,8 +1,8 @@
 import mongoose from "mongoose";
 import multer from "multer";
 import Note from "../models/Note.js";
-import { generateNotes, transcribeAudio } from "../services/aiService.js";
-import { getTranscriptFromVideoUrl } from "../services/transcriptService.js";
+import { generateNotes, generateNotesFromYouTubeUrl, transcribeAudio } from "../services/aiService.js";
+import { getCanonicalYouTubeUrl, getTranscriptFromVideoUrl } from "../services/transcriptService.js";
 import { streamNotesPdf } from "../services/pdfService.js";
 
 export const audioUpload = multer({
@@ -34,21 +34,32 @@ export async function createNote(req, res, next) {
     const { videoUrl = "", transcript: suppliedTranscript = "" } = req.body;
     let transcript = suppliedTranscript.trim();
     let videoTitle = "User-provided transcript";
+    let notes;
 
     if (!transcript && videoUrl) {
-      const result = await getTranscriptFromVideoUrl(videoUrl);
-      transcript = result.transcript;
-      videoTitle = result.videoTitle;
+      const { videoId, canonicalUrl } = getCanonicalYouTubeUrl(videoUrl);
+      videoTitle = `YouTube video ${videoId}`;
+      try {
+        const result = await getTranscriptFromVideoUrl(canonicalUrl);
+        transcript = result.transcript;
+        videoTitle = result.videoTitle;
+      } catch (transcriptError) {
+        console.warn(`Caption fetch failed for ${videoId}, falling back to Gemini YouTube URL:`, transcriptError.message);
+        notes = await generateNotesFromYouTubeUrl(canonicalUrl);
+        transcript = "[Generated directly from YouTube video via Gemini]";
+      }
     }
 
-    if (!transcript) {
-      return res.status(400).json({ message: "Provide a video URL with available captions or paste a transcript" });
-    }
-    if (transcript.length < 30) {
-      return res.status(400).json({ message: "Transcript is too short to generate useful notes" });
+    if (!notes) {
+      if (!transcript) {
+        return res.status(400).json({ message: "Provide a video URL or paste a transcript" });
+      }
+      if (transcript.length < 30) {
+        return res.status(400).json({ message: "Transcript is too short to generate useful notes" });
+      }
+      notes = await generateNotes(transcript);
     }
 
-    const notes = await generateNotes(transcript);
     const note = await Note.create({
       userId: req.user.id,
       videoUrl,

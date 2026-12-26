@@ -5,7 +5,7 @@ function createHttpError(status, message) {
   return err;
 }
 
-function getYouTubeVideoId(rawUrl) {
+export function getYouTubeVideoId(rawUrl) {
   let url;
   try { url = new URL(rawUrl); } catch { throw createHttpError(400, "Please provide a valid video URL"); }
 
@@ -19,9 +19,14 @@ function getYouTubeVideoId(rawUrl) {
   throw createHttpError(400, "This starter currently supports YouTube URLs only");
 }
 
-export async function getTranscriptFromVideoUrl(rawUrl) {
+export function getCanonicalYouTubeUrl(rawUrl) {
   const videoId = getYouTubeVideoId(rawUrl);
   if (!videoId) throw createHttpError(400, "Could not identify a YouTube video ID");
+  return { videoId, canonicalUrl: `https://www.youtube.com/watch?v=${videoId}` };
+}
+
+export async function getTranscriptFromVideoUrl(rawUrl) {
+  const { videoId } = getCanonicalYouTubeUrl(rawUrl);
 
   try {
     const { YoutubeTranscript } = await import("youtube-transcript");
